@@ -1,0 +1,8 @@
+# Verse: real notes and memory stay PRIVATE.
+# Only files in brain/samples/ and the memory example are public.
+brain/*
+!brain/samples/
+memory/*
+!memory/index.example.md
+.env
+.DS_Store
