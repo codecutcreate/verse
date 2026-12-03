@@ -4,5 +4,9 @@ brain/*
 !brain/samples/
 memory/*
 !memory/index.example.md
+!memory/routine.example.md
+!memory/style.example.md
 .env
 .DS_Store
+.claude/settings.local.json
+start.sh
