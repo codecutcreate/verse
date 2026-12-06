@@ -10,8 +10,8 @@ Watch the series on YouTube: https://www.youtube.com/@CodeCutCreate
 
 | Ep | Ability | Tag |
 |---|---|---|
-| 1 | The Brain: answers from my notes, names its source, remembers | `ep01-brain` (Dec 15) |
-| 2 | Voice | coming |
+| 1 | The Brain: answers from my notes, names its source, remembers | `ep01-brain` |
+| 2 | Voice: talk to it, it talks back. Free, runs on your Mac | `ep02-voice` |
 | 3 | Hands: controls my computer | coming |
 | 4 | Skills | coming |
 | 5 | Night shift: works while I sleep | coming |
@@ -57,6 +57,30 @@ Your real memory never leaves your machine: `memory/*` is git-ignored except the
 | `.claude/skills/remember/` | The `/remember` skill that files new facts and updates the index |
 
 No vector database: for a few hundred notes, plain files are simpler, free, and readable. See `brain/samples/decisions/plain-files-over-vector-db.md`.
+
+## Talk to Verse (Ep 2: Voice)
+
+Hands-free: just talk. It hears you, answers from your memory, and says the answer out loud. The source still shows on screen.
+
+| Part | Tool | Cost |
+|---|---|---|
+| Ears | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), runs locally | free |
+| Brain | Claude Code in this folder, same rules and memory as typing | your Claude plan |
+| Voice | macOS `say` (built in) | free |
+
+Needs a Mac, Python 3.10+ and ffmpeg (`brew install ffmpeg`).
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python talk.py
+```
+
+Ask "Should I go to the gym right now?" Say "goodbye" to stop. The first run downloads the speech model (about 480 MB).
+
+Settings (environment variables): `VERSE_VOICE` (default `Daniel`, list voices with `say -v '?'`), `VERSE_STT_MODEL` (default `small`), `VERSE_MODEL` (default `sonnet`), `VERSE_MIC_LEVEL` (raise it in a noisy room).
+
+Why it answers in about 8 seconds and not 20: before every answer Verse reads its style file, its index and the clock. `talk.py` hands those over up front, so Verse only opens the one topic file it needs.
 
 ## Privacy
 

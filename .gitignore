@@ -10,3 +10,4 @@ memory/*
 .DS_Store
 .claude/settings.local.json
 start.sh
+.venv/
