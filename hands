@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Verse's hands: the only way Verse touches this Mac. Every call is logged to memory/hands.log.
+
+  ./hands open <url | app name | path>      open a page, app or file
+  ./hands apps                              list open apps
+  ./hands quit <app> | quit-all             close apps (quit-all keeps Terminal, Finder and Verse)
+  ./hands ls [folder]                       list a folder (default: the first root, the Desktop)
+  ./hands move <file>... <folder>           move files into a folder (created if missing)
+  ./hands trash <file>...                   ASKS FIRST: saves the plan, Manpreet must say "yes"
+  ./hands calendar [today|tomorrow]         list events
+  ./hands block <HH:MM> <minutes> <title>   add a calendar event tomorrow
+
+Rules it enforces (not just asks the AI to follow):
+  - files only inside VERSE_HANDS_ROOTS (default ~/Desktop and ~/Downloads)
+  - trash is never rm, and only runs after a human "yes" (talk.py runs `confirm`)
+  - passwords, keychain, banking and wallet apps are blocked
+"""
+import datetime, json, os, re, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOG = os.path.join(HERE, "memory", "hands.log")
+PENDING = os.path.join(HERE, "memory", ".hands-pending.json")
+ROOTS = [os.path.realpath(os.path.expanduser(p)) for p in os.environ.get("VERSE_HANDS_ROOTS", "~/Desktop:~/Downloads").split(":")]
+BLOCKED = re.compile(r"keychain|password|1password|bitwarden|lastpass|bank|wallet|paypal|crypto|coinbase", re.I)
+KEEP_OPEN = {"Terminal", "iTerm2", "Finder", "Claude", "Ghostty", "Warp"}
+
+
+def log(msg):
+    with open(LOG, "a") as f:
+        f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  {msg}\n")
+
+
+def stop(msg):
+    log(f"REFUSED {msg}")
+    sys.exit(f"REFUSED: {msg}")
+
+
+def safe_path(p):
+    real = os.path.realpath(os.path.join(ROOTS[0], os.path.expanduser(p)))  # relative names mean the Desktop
+    if not any(real == r or real.startswith(r + os.sep) for r in ROOTS):
+        stop(f"{p} is outside the folders I may touch ({', '.join(ROOTS)})")
+    if BLOCKED.search(real):
+        stop(f"{p} looks private")
+    return real
+
+
+def osa(script):
+    try:
+        out = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        sys.exit("ERROR: the app didn't answer in 30 seconds.")
+    if out.returncode:
+        sys.exit(f"ERROR: {out.stderr.strip()}")
+    return out.stdout.strip()
+
+
+def main(cmd, args):
+    if BLOCKED.search(" ".join(args)):
+        stop(f"{cmd} {' '.join(args)}: passwords, banking and wallets are off limits")
+    if cmd == "open":
+        target = " ".join(args)
+        if re.match(r"https?://", target):
+            subprocess.run(["open", target], check=True)
+        elif os.path.exists(os.path.expanduser(target)):
+            subprocess.run(["open", safe_path(target)], check=True)
+        else:
+            subprocess.run(["open", "-a", target], check=True)
+        log(f"open {target}"); print(f"Opened {target}")
+    elif cmd == "apps":
+        print(osa('tell application "System Events" to get name of every process whose background only is false'))
+    elif cmd in ("quit", "quit-all"):
+        names = args if cmd == "quit" else [a.strip() for a in osa(
+            'tell application "System Events" to get name of every process whose background only is false').split(",")]
+        names = [n for n in names if n not in KEEP_OPEN]
+        for n in names:
+            osa(f'tell application "{n}" to quit')
+        log(f"quit {', '.join(names)}"); print(f"Closed: {', '.join(names) or 'nothing'}")
+    elif cmd == "ls":
+        d = safe_path(args[0] if args else ROOTS[0])
+        items = sorted(os.listdir(d))
+        print(f"{len(items)} items in {d}"); print("\n".join(items))
+    elif cmd == "move":
+        *files, folder = args
+        dest = safe_path(folder); os.makedirs(dest, exist_ok=True)
+        for f in files:
+            os.rename(safe_path(f), os.path.join(dest, os.path.basename(f)))
+        log(f"move {len(files)} files -> {dest}"); print(f"Moved {len(files)} files to {dest}")
+    elif cmd == "trash":
+        files = [safe_path(f) for f in args]
+        json.dump(files, open(PENDING, "w"))
+        log(f"ASKED trash {len(files)} files")
+        print(f"WAITING FOR YES: move {len(files)} files to the Trash. Ask Manpreet to say yes. Do not run anything else for this.")
+    elif cmd in ("confirm", "cancel"):
+        if os.environ.get("VERSE_HUMAN") != "1":  # shortcut: env check, only talk.py sets it; Verse's Bash permission can't prefix-match it
+            stop("only Manpreet can confirm")
+        if not os.path.exists(PENDING):
+            print("Nothing is waiting."); return
+        files = json.load(open(PENDING)); os.remove(PENDING)
+        if cmd == "cancel":
+            log(f"cancelled trash {len(files)} files"); print("Okay, I left them alone."); return
+        files = [f for f in files if os.path.exists(f)]
+        if files:
+            subprocess.run(["trash", *files], check=True)  # macOS Trash: can be put back
+        log(f"trash {len(files)} files (confirmed by voice): {files}"); print(f"Moved {len(files)} files to the Trash. You can put them back.")
+    elif cmd == "calendar":
+        day = 1 if args and args[0] == "tomorrow" else 0
+        print(osa(f'''set d0 to (current date) + {day} * days
+set hours of d0 to 0
+set minutes of d0 to 0
+set seconds of d0 to 0
+set d1 to d0 + 1 * days
+set out to ""
+tell application "Calendar"
+  repeat with c in (every calendar whose writable is true) -- subscribed calendars (holidays) hang the search
+    repeat with e in (every event of c whose start date >= d0 and start date < d1)
+      set out to out & (time string of (start date of e)) & "  " & (summary of e) & linefeed
+    end repeat
+  end repeat
+end tell
+if out is "" then return "No events."
+return out'''))
+    elif cmd == "block":
+        hm, minutes, title = args[0], int(args[1]), " ".join(args[2:]) or "Deep work"
+        h, m = map(int, hm.split(":"))
+        osa(f'''set d0 to (current date) + 1 * days
+set hours of d0 to {h}
+set minutes of d0 to {m}
+set seconds of d0 to 0
+tell application "Calendar" to tell (first calendar whose writable is true)
+  make new event with properties {{summary:"{title}", start date:d0, end date:d0 + {minutes} * minutes}}
+end tell''')
+        log(f"block tomorrow {hm} {minutes}m {title}"); print(f"Added '{title}' tomorrow at {hm} for {minutes} minutes.")
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "", sys.argv[2:])

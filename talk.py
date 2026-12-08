@@ -23,7 +23,9 @@ MODEL = os.environ.get("VERSE_MODEL", "sonnet")
 SPOKEN = ("You are answering out loud, through a speaker. Reply in plain spoken English: "
           "at most 25 words, like a friend talking. No markdown, no lists, no emoji, no caveats. "
           "Still end with the Source: line(s) as usual; they are shown on screen, not spoken.")
-TOOLS = "Read,Grep,Glob,Bash(date),Edit(memory/**),Write(memory/**)"
+TOOLS = "Read,Grep,Glob,Bash(date),Bash(./hands:*),Edit(memory/**),Write(memory/**)"
+YES = re.compile(r"^\W*(yes|yeah|yep|do it|go ahead|sure|okay|ok)\b", re.I)
+NO = re.compile(r"^\W*(no|nope|don'?t|cancel|stop|leave)\b", re.I)
 
 GREEN, DIM, BOLD, RESET = "\033[32m", "\033[2m", "\033[1m", "\033[0m"
 
@@ -104,7 +106,7 @@ def main():
     print(f"{DIM}Loading ears ({STT_MODEL})…{RESET}")
     ears = WhisperModel(STT_MODEL, device="cpu", compute_type="int8")
     sd = None if files else __import__("sounddevice")
-    session = None
+    session, done_note = None, ""
     print(f"{BOLD}{GREEN}Verse is listening.{RESET} {DIM}Talk any time. Say \"goodbye\" to stop.{RESET}\n")
     for i in range(10 ** 9):
         if files:
@@ -124,9 +126,19 @@ def main():
         if re.search(r"\b(goodbye|good bye|stop listening)\b", heard, re.I):
             speak("Goodbye.")
             break
+        if os.path.exists("memory/.hands-pending.json") and (YES.search(heard) or NO.search(heard)):
+            # the yes/no for a delete is checked here, by code, never by the AI
+            out = subprocess.run(["./hands", "confirm" if YES.search(heard) else "cancel"], capture_output=True, text=True,
+                                 env={**os.environ, "VERSE_HUMAN": "1"})
+            answer = (out.stdout or out.stderr).strip()
+            print(f"{BOLD}{GREEN}Verse:{RESET} {answer}\n")
+            speak(answer)
+            done_note = f"(Done since your last reply: {answer}) "  # Verse didn't see this happen; tell it
+            continue
         print(f"{DIM}  … thinking{RESET}", end="\r", flush=True)
         t = time.time()
-        answer, sources, session = ask_verse(heard, session)
+        answer, sources, session = ask_verse(done_note + heard, session)
+        done_note = ""
         print(f"{BOLD}{GREEN}Verse:{RESET} {answer}")
         for s in sources:
             print(f"       {GREEN}{s}{RESET}")

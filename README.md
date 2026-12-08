@@ -82,6 +82,22 @@ Settings (environment variables): `VERSE_VOICE` (default `Daniel`, list voices w
 
 Why it answers in about 8 seconds and not 20: before every answer Verse reads its style file, its index and the clock. `talk.py` hands those over up front, so Verse only opens the one topic file it needs.
 
+## Give Verse hands (Ep 3: Hands)
+
+Ask by voice ("clean my Desktop", "what's on my calendar tomorrow?", "open YouTube Studio") and Verse does it through one small script, `./hands`. That script is the only way it can touch your Mac:
+
+- Files only inside `~/Desktop` and `~/Downloads` (change with `VERSE_HANDS_ROOTS`).
+- Deleting means the macOS Trash, never `rm`, and only after **you** say "yes". `talk.py` checks your yes in code. The AI can't confirm it.
+- Passwords, Keychain, banking and wallet apps are blocked.
+- Every action is logged in `memory/hands.log`.
+
+```bash
+./hands                 # list the commands
+python3 test_hands.py   # check the safety rules
+```
+
+The first calendar request asks macOS for permission to control Calendar.
+
 ## Privacy
 
 Real notes and memory never leave my machine. Only `brain/samples/` is public (see `.gitignore`).
