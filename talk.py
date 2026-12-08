@@ -12,7 +12,7 @@ import json, os, re, subprocess, sys, time
 import numpy as np
 
 SR = 16000
-VOICE = os.environ.get("VERSE_VOICE", "Daniel")          # `say -v '?'` lists voices
+VOICE = os.environ.get("VERSE_VOICE", "Jamie (Premium)")  # free natural voice; download in Read & Speak. Missing voices fall back to the default
 STT_MODEL = os.environ.get("VERSE_STT_MODEL", "small")    # bigger = more accurate, slower
 START_RMS = float(os.environ.get("VERSE_MIC_LEVEL", "0.012"))  # loudness that counts as speech
 END_SILENCE = 1.0   # seconds of quiet that ends a question
