@@ -98,6 +98,17 @@ python3 test_hands.py   # check the safety rules
 
 The first calendar request asks macOS for permission to control Calendar.
 
+## Give Verse a face (Ep 4: Face)
+
+A green HUD in its own Mac window. It shows what Verse heard, what it answers and everything it does: green = done, yellow = waiting for your yes, red = refused.
+
+```bash
+make setup   # first time, or again to add the new window package
+make face    # opens the window, hands limited to a test Desktop in ~/Code/hands-test
+```
+
+Prefer a browser? Run `make talk` and open http://localhost:8765. The page is one file, `face.html`, and only your Mac can open it. Change the port with `VERSE_FACE_PORT`.
+
 ## Privacy
 
 Real notes and memory never leave my machine. Only `brain/samples/` is public (see `.gitignore`).
