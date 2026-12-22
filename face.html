@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Verse</title>
+<style>
+  :root { --g: #39ff88; --g2: #00e676; --mid: #1c8a4f; --dim: #4f7a62; --line: #39ff8833; --bg: #020604; --ask: #ffc83d; --no: #ff4d5e; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: #d8f5e3; overflow: hidden;
+    font: 16px/1.4 -apple-system, "SF Pro Text", Helvetica, sans-serif; }
+  .mono { font-family: "SF Mono", Menlo, monospace; letter-spacing: .18em; text-transform: uppercase; }
+  #bg, #core { position: fixed; inset: 0; width: 100%; height: 100%; }
+  /* scanlines + vignette */
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9;
+    background: repeating-linear-gradient(0deg, #00000000 0 2px, #0000002a 2px 3px),
+                radial-gradient(ellipse at center, transparent 55%, #000000cc 100%); }
+  .sweep { position: fixed; left: 0; right: 0; height: 140px; pointer-events: none; z-index: 8;
+    background: linear-gradient(180deg, transparent, #39ff880c 70%, #39ff8822 98%, transparent);
+    animation: sweep 7s linear infinite; }
+  @keyframes sweep { from { top: -140px; } to { top: 100%; } }
+
+  /* corner brackets */
+  .corner { position: fixed; width: 54px; height: 54px; border: 2px solid var(--g); opacity: .7; z-index: 5; }
+  .tl { top: 18px; left: 18px; border-right: 0; border-bottom: 0; }
+  .tr { top: 18px; right: 18px; border-left: 0; border-bottom: 0; }
+  .bl { bottom: 18px; left: 18px; border-right: 0; border-top: 0; }
+  .br { bottom: 18px; right: 18px; border-left: 0; border-top: 0; }
+
+  header { position: fixed; top: 34px; left: 52px; right: 52px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 5; }
+  .brand b { display: block; font: 800 34px/1 "SF Mono", Menlo, monospace; letter-spacing: .45em; color: var(--g);
+    text-shadow: 0 0 18px #39ff8899; }
+  .brand span { font-size: 13px; color: var(--dim); }
+  .brand i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--g); margin-right: 8px;
+    box-shadow: 0 0 10px var(--g); animation: blink 1.6s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .time { text-align: right; }
+  .time b { display: block; font: 300 44px/1 "SF Mono", Menlo, monospace; color: #effff5; letter-spacing: .08em; }
+  .time span { font-size: 11px; color: var(--dim); }
+
+  /* side panels */
+  .panel { position: fixed; top: 130px; bottom: 120px; width: 340px; z-index: 5; display: flex; flex-direction: column; gap: 14px; }
+  .left { left: 52px; } .right { right: 52px; }
+  .panel h2 { font-size: 13px; color: var(--g); display: flex; align-items: center; gap: 10px; }
+  .panel h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--g), transparent); }
+  .readout { border: 1px solid var(--line); background: linear-gradient(135deg, #0a1a1188, #03080588); padding: 14px 16px;
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+  .readout small { display: block; font-size: 12px; color: var(--dim); margin-bottom: 6px; }
+  #you { color: #a9c9b5; font-size: 17px; min-height: 1.4em; }
+  #verse { color: #effff5; font-size: 21px; min-height: 2.8em; text-shadow: 0 0 12px #39ff8833; }
+  #verse .cursor { display: inline-block; width: 9px; height: 1em; background: var(--g); vertical-align: -2px; margin-left: 3px; animation: blink 1s steps(2) infinite; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stat { border: 1px solid var(--line); padding: 10px; text-align: center; background: #06100a88; }
+  .stat b { display: block; font: 600 24px/1 "SF Mono", Menlo, monospace; color: var(--g); }
+  .stat span { font-size: 11px; color: var(--dim); }
+
+  ol { list-style: none; display: flex; flex-direction: column; gap: 9px; overflow: hidden; }
+  li { position: relative; padding: 11px 14px 11px 40px; border: 1px solid var(--line); background: #06120ccc;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); animation: slide .5s cubic-bezier(.2,.9,.3,1.2); }
+  li::before { content: "✓"; position: absolute; left: 13px; top: 11px; color: var(--g); font-weight: 700; }
+  li.ask::before { content: "?"; color: var(--ask); } li.no::before { content: "✕"; color: var(--no); }
+  li.ask { border-color: #ffc83d66; background: #1a140488; } li.no { border-color: #ff4d5e66; background: #1a050888; }
+  li.ask b { color: var(--ask); } li.no b { color: var(--no); }
+  li b { display: block; font-weight: 600; color: #effff5; font-size: 15px; }
+  li small { font-size: 12px; color: var(--dim); }
+  li.new { animation: slide .5s cubic-bezier(.2,.9,.3,1.2), flash 1.2s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateX(60px); } }
+  @keyframes flash { 0%, 30% { box-shadow: 0 0 0 1px var(--g), 0 0 30px #39ff8866; } }
+  .empty { color: var(--dim); font-size: 13px; }
+
+  /* bottom mode bar */
+  footer { position: fixed; left: 52px; right: 52px; bottom: 40px; z-index: 5; display: flex; align-items: center; gap: 18px; }
+  .modes { display: flex; gap: 6px; }
+  .modes span { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line); color: var(--dim); transition: all .25s; }
+  .modes span.on { color: #021; background: var(--g); border-color: var(--g); box-shadow: 0 0 18px #39ff8888; }
+  .bars { flex: 1; height: 26px; display: flex; align-items: flex-end; gap: 3px; }
+  .bars i { flex: 1; background: var(--mid); min-height: 2px; transition: height .08s; }
+  footer .tag { font-size: 10px; color: var(--dim); }
+
+  body[data-mode=off] #core { filter: grayscale(1) brightness(.4); }
+</style>
+</head>
+<body data-mode="off">
+<canvas id="bg"></canvas>
+<canvas id="core"></canvas>
+<div class="sweep"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+<header>
+  <div class="brand"><b>VERSE</b><span class="mono"><i></i>Personal AI · <span id="status">offline</span></span></div>
+  <div class="time"><b id="clock">--:--</b><span class="mono" id="date"></span></div>
+</header>
+
+<section class="panel left">
+  <h2 class="mono">Conversation</h2>
+  <div class="readout"><small class="mono">You said</small><div id="you">…</div></div>
+  <div class="readout"><small class="mono">Verse</small><div id="verse"></div></div>
+  <h2 class="mono">Session</h2>
+  <div class="stats">
+    <div class="stat"><b id="up">00:00</b><span class="mono">Online</span></div>
+    <div class="stat"><b id="nact">0</b><span class="mono">Actions</span></div>
+    <div class="stat"><b id="nwait">0</b><span class="mono">Waiting</span></div>
+  </div>
+</section>
+
+<section class="panel right">
+  <h2 class="mono">What I did</h2>
+  <ol id="acts"><p class="empty mono">Nothing yet</p></ol>
+</section>
+
+<footer>
+  <div class="modes mono" id="modes">
+    <span data-m="listening">Listening</span><span data-m="hearing">Hearing</span><span data-m="thinking">Thinking</span><span data-m="speaking">Speaking</span>
+  </div>
+  <div class="bars" id="bars"></div>
+  <span class="tag mono">Built with Claude Code</span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = { mode: "off", level: 0, target: 0, t0: Date.now(), seen: 0, typed: "", full: "" };
+
+// ---------- state from talk.py ----------
+async function poll() {
+  try {
+    const s = await (await fetch("/state")).json();
+    if (S.mode === "off") S.t0 = Date.now();
+    S.mode = s.mode;
+    $("you").textContent = s.you || "…";
+    if (s.verse !== S.full) { S.full = s.verse || ""; S.typed = ""; }
+    renderActs(s.actions);
+  } catch { S.mode = "off"; }
+  document.body.dataset.mode = S.mode;
+  $("status").textContent = S.mode === "off" ? "offline" : "online";
+  document.querySelectorAll("#modes span").forEach(e => e.classList.toggle("on", e.dataset.m === S.mode));
+}
+setInterval(poll, 200); poll();
+
+function renderActs(acts) {
+  $("nact").textContent = acts.filter(a => !a.kind).length;
+  $("nwait").textContent = acts.length && acts[acts.length - 1].kind === "ask" ? 1 : 0;
+  if (acts.length === S.seen && $("acts").children.length) return;
+  const fresh = acts.length - S.seen; S.seen = acts.length;
+  const ol = $("acts"); ol.innerHTML = "";
+  if (!acts.length) { ol.innerHTML = '<p class="empty mono">Nothing yet</p>'; return; }
+  acts.slice().reverse().forEach((a, i) => {
+    const li = document.createElement("li");
+    li.className = a.kind + (i < fresh ? " new" : "");
+    li.innerHTML = "<b></b><small class='mono'></small>";
+    li.querySelector("b").textContent = a.text;
+    li.querySelector("small").textContent = a.time;
+    ol.appendChild(li);
+  });
+}
+
+// typewriter for Verse's words
+setInterval(() => {
+  if (S.typed.length < S.full.length) S.typed = S.full.slice(0, S.typed.length + 2);
+  const v = $("verse"); v.textContent = S.typed;
+  if (S.mode === "speaking" || S.typed.length < S.full.length) v.insertAdjacentHTML("beforeend", '<span class="cursor"></span>');
+}, 28);
+
+// clock + uptime
+setInterval(() => {
+  const d = new Date();
+  $("clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("date").textContent = d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" });
+  const u = Math.floor((Date.now() - S.t0) / 1000);
+  $("up").textContent = S.mode === "off" ? "--:--" : String(Math.floor(u / 60)).padStart(2, "0") + ":" + String(u % 60).padStart(2, "0");
+}, 500);
+
+// footer level bars
+const bars = $("bars"); for (let i = 0; i < 48; i++) bars.appendChild(document.createElement("i"));
+
+// ---------- the HUD ----------
+const bg = $("bg"), cv = $("core"), bx = bg.getContext("2d"), cx = cv.getContext("2d");
+let W, H, DPR;
+function size() {
+  DPR = devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  for (const c of [bg, cv]) { c.width = W * DPR; c.height = H * DPR; }
+  bx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBg();
+}
+addEventListener("resize", size);
+
+function drawBg() { // dot grid + faint hex lines, drawn once
+  bx.clearRect(0, 0, W, H);
+  bx.fillStyle = "#39ff8814";
+  for (let x = 0; x < W; x += 26) for (let y = 0; y < H; y += 26) bx.fillRect(x, y, 1.2, 1.2);
+  bx.strokeStyle = "#39ff8810"; bx.lineWidth = 1;
+  bx.beginPath(); bx.moveTo(0, H / 2); bx.lineTo(W, H / 2); bx.moveTo(W / 2, 0); bx.lineTo(W / 2, H); bx.stroke();
+}
+
+const G = (a) => `rgba(57,255,136,${a})`;
+const parts = Array.from({ length: 70 }, () => ({ a: Math.random() * 7, r: 0.55 + Math.random() * 0.75, s: (Math.random() - .5) * .006, z: Math.random() }));
+let rot = 0, spin = 0;
+
+function arc(r, a0, a1, w, c) { cx.beginPath(); cx.arc(0, 0, r, a0, a1); cx.lineWidth = w; cx.strokeStyle = c; cx.stroke(); }
+
+function level() { // how loud the orb looks; set by the mode talk.py reports, never by guessing
+  const t = performance.now() / 1000;
+  switch (S.mode) {
+    case "speaking": return .45 + .35 * Math.abs(Math.sin(t * 9.3) * Math.sin(t * 3.1 + 1)) + Math.random() * .25;
+    case "hearing": return .3 + Math.random() * .25;
+    case "thinking": return .22 + .1 * Math.sin(t * 6);
+    case "listening": return .1 + .05 * Math.sin(t * 1.8);
+    default: return 0;
+  }
+}
+
+function frame() {
+  const t = performance.now() / 1000;
+  S.level += (level() - S.level) * .25;
+  const L = S.level, thinking = S.mode === "thinking";
+  spin += ((thinking ? 3.2 : S.mode === "speaking" ? 1.4 : .5) - spin) * .05;
+  rot += .004 * spin;
+
+  cx.clearRect(0, 0, W, H);
+  const R = Math.max(120, Math.min(W - 820, H - 230) / 2); // leave room for the side panels
+  cx.save(); cx.translate(W / 2, H / 2 + 10);
+
+  // glow
+  const gl = cx.createRadialGradient(0, 0, 0, 0, 0, R * 1.25);
+  gl.addColorStop(0, G(.18 + L * .25)); gl.addColorStop(.45, G(.05)); gl.addColorStop(1, G(0));
+  cx.fillStyle = gl; cx.beginPath(); cx.arc(0, 0, R * 1.25, 0, 7); cx.fill();
+
+  // outer tick ring
+  cx.save(); cx.rotate(rot * .3);
+  for (let i = 0; i < 180; i++) {
+    const a = i / 180 * Math.PI * 2, long = i % 15 === 0, r0 = R * (long ? .93 : .96);
+    cx.strokeStyle = G(long ? .9 : .35); cx.lineWidth = long ? 2 : 1;
+    cx.beginPath(); cx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); cx.lineTo(Math.cos(a) * R, Math.sin(a) * R); cx.stroke();
+  }
+  cx.restore();
+
+  // segment rings, opposite directions
+  cx.save(); cx.rotate(-rot * 1.1);
+  for (let i = 0; i < 3; i++) { const a = i * 2.094; arc(R * .86, a, a + 1.3, 6, G(.75)); arc(R * .86, a + 1.45, a + 1.6, 6, G(.3)); }
+  cx.restore();
+  cx.save(); cx.rotate(rot * 2.2);
+  cx.setLineDash([2, 9]); arc(R * .79, 0, 7, 10, G(.25)); cx.setLineDash([]);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; arc(R * .74, a, a + .9, 2, G(.85)); }
+  cx.restore();
+
+  // radar sweep while thinking
+  if (thinking) {
+    cx.save(); cx.rotate(t * 4);
+    const sw = cx.createConicGradient ? cx.createConicGradient(0, 0, 0) : null;
+    if (sw) { sw.addColorStop(0, G(.35)); sw.addColorStop(.12, G(0)); sw.addColorStop(1, G(0)); cx.fillStyle = sw;
+      cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R * .72, 0, 7); cx.fill(); }
+    cx.restore();
+  }
+
+  // voice wave ring
+  const wr = R * .58, n = 160;
+  for (const [amp, alpha, ph] of [[1, .95, 0], [.6, .35, 1.7]]) {
+    cx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const a = i / n * Math.PI * 2;
+      const wob = Math.sin(a * 6 + t * 5 + ph) * .5 + Math.sin(a * 11 - t * 7 + ph) * .3 + Math.sin(a * 3 + t * 2) * .2;
+      const r = wr + wob * L * R * .16 * amp;
+      i ? cx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : cx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    cx.closePath(); cx.lineWidth = 2; cx.strokeStyle = G(alpha); cx.shadowColor = G(.9); cx.shadowBlur = 14; cx.stroke(); cx.shadowBlur = 0;
+  }
+
+  // inner triangles (the "reactor")
+  cx.save(); cx.rotate(-rot * 3);
+  for (let k = 0; k < 3; k++) {
+    cx.rotate(Math.PI * 2 / 3);
+    cx.beginPath(); cx.moveTo(0, -R * .44); cx.lineTo(R * .1, -R * .3); cx.lineTo(-R * .1, -R * .3); cx.closePath();
+    cx.fillStyle = G(.18 + L * .4); cx.fill(); cx.strokeStyle = G(.7); cx.lineWidth = 1; cx.stroke();
+  }
+  cx.restore();
+
+  // core
+  const cr = R * (.22 + L * .06);
+  const cg = cx.createRadialGradient(-cr * .25, -cr * .3, 0, 0, 0, cr);
+  cg.addColorStop(0, "#e6fff0"); cg.addColorStop(.25, "#6dffaa"); cg.addColorStop(.7, "#12a253"); cg.addColorStop(1, "#063b1f");
+  cx.shadowColor = G(1); cx.shadowBlur = 40 + L * 60;
+  cx.fillStyle = cg; cx.beginPath(); cx.arc(0, 0, cr, 0, 7); cx.fill(); cx.shadowBlur = 0;
+  arc(cr + 10, 0, 7, 1, G(.5));
+
+  // orbiting particles
+  for (const p of parts) {
+    p.a += p.s * (1 + spin);
+    const r = R * p.r, x = Math.cos(p.a) * r, y = Math.sin(p.a) * r;
+    cx.fillStyle = G(.25 + p.z * .6 * (.5 + L)); cx.fillRect(x, y, 1.5 + p.z * 1.5, 1.5 + p.z * 1.5);
+  }
+
+  // mode label under the core
+  cx.fillStyle = G(.95); cx.font = "600 13px 'SF Mono', Menlo, monospace"; cx.textAlign = "center";
+  cx.fillText((S.mode === "off" ? "OFFLINE" : S.mode.toUpperCase()).split("").join(" "), 0, R * .66 + 24);
+  cx.restore();
+
+  // footer bars follow the same level
+  [...bars.children].forEach((b, i) => b.style.height = Math.max(2, (L * 26) * (.35 + .65 * Math.abs(Math.sin(i * .7 + t * 8)))) + "px");
+  requestAnimationFrame(frame);
+}
+size(); frame();
+</script>
+</body>
+</html>

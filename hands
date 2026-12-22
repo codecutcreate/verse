@@ -18,8 +18,9 @@ Rules it enforces (not just asks the AI to follow):
 import datetime, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOG = os.path.join(HERE, "memory", "hands.log")
-PENDING = os.path.join(HERE, "memory", ".hands-pending.json")
+STATE = os.environ.get("VERSE_HANDS_STATE", os.path.join(HERE, "memory"))  # tests point this at a temp folder
+LOG = os.path.join(STATE, "hands.log")
+PENDING = os.path.join(STATE, ".hands-pending.json")
 ROOTS = [os.path.realpath(os.path.expanduser(p)) for p in os.environ.get("VERSE_HANDS_ROOTS", "~/Desktop:~/Downloads").split(":")]
 BLOCKED = re.compile(r"keychain|password|1password|bitwarden|lastpass|bank|wallet|paypal|crypto|coinbase", re.I)
 KEEP_OPEN = {"Terminal", "iTerm2", "Finder", "Claude", "Ghostty", "Warp"}

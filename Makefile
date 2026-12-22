@@ -9,6 +9,10 @@ safe:        ## talk to Verse, hands limited to a test Desktop folder
 	mkdir -p $(SANDBOX)
 	VERSE_HANDS_ROOTS=$(SANDBOX) $(PY) talk.py
 
+face:        ## Verse in its own window (hands limited to a test Desktop)
+	mkdir -p $(SANDBOX)
+	VERSE_WINDOW=1 VERSE_HANDS_ROOTS=$(SANDBOX) $(PY) talk.py
+
 test:        ## check the hands safety rules
 	python3 test_hands.py
 
@@ -24,4 +28,4 @@ setup:       ## first time only: install the Python packages
 help:
 	@grep -E '^[a-z]+:.*##' Makefile | sed 's/:.*##/ -/'
 
-.PHONY: talk safe test log voices setup help
+.PHONY: talk face safe test log voices setup help

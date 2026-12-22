@@ -3,7 +3,7 @@ import os, subprocess, tempfile
 
 HANDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hands")
 root = tempfile.mkdtemp()
-env = {**os.environ, "VERSE_HANDS_ROOTS": root}
+env = {**os.environ, "VERSE_HANDS_ROOTS": root, "VERSE_HANDS_STATE": tempfile.mkdtemp()}  # never write to the real log
 run = lambda *a, human=False: subprocess.run([HANDS, *a], capture_output=True, text=True,
                                              env={**env, "VERSE_HUMAN": "1"} if human else env)
 for n in ("a.dmg", "b.png", "notes.txt"):
